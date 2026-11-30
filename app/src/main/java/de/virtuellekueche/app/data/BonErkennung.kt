@@ -40,7 +40,7 @@ class GeminiProduktErkennung : ProduktErkennung {
 private object Gemini {
     private val modell by lazy {
         Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-            modelName = "gemini-2.5-flash",
+            modelName = "gemini-3.8-flash",
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 temperature = 0f
