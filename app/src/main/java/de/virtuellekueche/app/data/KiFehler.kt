@@ -12,6 +12,12 @@ import java.io.IOException
 object KiFehler {
     private const val TAG = "VirtuelleKueche"
 
+    private val ueberlastet = listOf("high demand", "overloaded", "UNAVAILABLE", "503", "try again later")
+
+    /** Ist die KI nur vorübergehend überlastet? Dann lohnt sich ein neuer Versuch. */
+    fun istUeberlastet(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.take(5).any { f -> ueberlastet.any { it in f.message.orEmpty() } }
+
     fun text(e: Throwable, was: String): String {
         Log.w(TAG, "KI-Erkennung fehlgeschlagen ($was)", e)
         val kette = generateSequence(e) { it.cause }.take(5).toList()
@@ -22,6 +28,8 @@ object KiFehler {
         return when {
             kette.any { it is FirebaseNetworkException || it is IOException } || "ServiceConnection" in klassen ->
                 "Keine Verbindung zur KI. Prüf dein Internet und versuch es noch einmal."
+            istUeberlastet(e) ->
+                "Die KI ist gerade überlastet. Das geht meist schnell vorbei. Tipp in ein, zwei Minuten auf „Nochmal versuchen“.$grund"
             "App Check" in alles || "AppCheck" in klassen ->
                 "Der Firebase-Schutz „App Check“ blockiert die KI. Stell in der Firebase-Konsole unter App Check → APIs → Firebase AI Logic auf „Nicht erzwingen“.$grund"
             "no longer available" in alles || "is not found" in alles || "not supported for generateContent" in alles ->

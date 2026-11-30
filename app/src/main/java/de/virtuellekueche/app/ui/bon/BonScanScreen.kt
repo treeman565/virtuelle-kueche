@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,13 +92,28 @@ fun BonScanScreen(onFertig: () -> Unit, vm: BonViewModel = viewModel()) {
         BonZustand.Start -> StartAnsicht(onKamera = fotoAufnehmen, onGalerie = ausGalerie)
         is BonZustand.Erkennen -> ErkennenAnsicht(z)
         is BonZustand.Pruefen -> PruefAnsicht(z, lagerorte, vm)
-        is BonZustand.Fehler -> Mitteilung(
-            text = z.text,
-            knopf = "Neues Foto aufnehmen",
-            onKnopf = fotoAufnehmen,
-            zweiterKnopf = "Abbrechen",
-            onZweiterKnopf = onFertig,
-        )
+        is BonZustand.Fehler -> {
+            val foto = z.foto
+            if (foto != null) {
+                Mitteilung(
+                    text = z.text,
+                    knopf = "Nochmal versuchen",
+                    onKnopf = { vm.fotoErkennen(foto) },
+                    zweiterKnopf = "Neues Foto aufnehmen",
+                    onZweiterKnopf = fotoAufnehmen,
+                    dritterKnopf = "Abbrechen",
+                    onDritterKnopf = onFertig,
+                )
+            } else {
+                Mitteilung(
+                    text = z.text,
+                    knopf = "Neues Foto aufnehmen",
+                    onKnopf = fotoAufnehmen,
+                    zweiterKnopf = "Abbrechen",
+                    onZweiterKnopf = onFertig,
+                )
+            }
+        }
         is BonZustand.Fertig -> Mitteilung(
             text = if (z.anzahl == 1) "1 Produkt ist jetzt in deiner Küche." else "${z.anzahl} Produkte sind jetzt in deiner Küche.",
             knopf = "Zur Küche",
@@ -232,6 +248,8 @@ private fun Mitteilung(
     onKnopf: () -> Unit,
     zweiterKnopf: String,
     onZweiterKnopf: () -> Unit,
+    dritterKnopf: String? = null,
+    onDritterKnopf: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -239,6 +257,9 @@ private fun Mitteilung(
             Spacer(Modifier.height(8.dp))
             Button(onClick = onKnopf, modifier = Modifier.fillMaxWidth()) { Text(knopf) }
             OutlinedButton(onClick = onZweiterKnopf, modifier = Modifier.fillMaxWidth()) { Text(zweiterKnopf) }
+            if (dritterKnopf != null) {
+                TextButton(onClick = onDritterKnopf, modifier = Modifier.fillMaxWidth()) { Text(dritterKnopf) }
+            }
         }
     }
 }
