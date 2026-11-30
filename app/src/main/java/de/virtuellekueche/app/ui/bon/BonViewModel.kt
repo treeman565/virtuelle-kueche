@@ -41,7 +41,7 @@ sealed interface BonZustand {
         val summeCent: Long?,
         val entwuerfe: List<Entwurf>,
     ) : BonZustand
-    data class Fehler(val text: String) : BonZustand
+    data class Fehler(val text: String, val foto: Bitmap? = null) : BonZustand
     data class Fertig(val anzahl: Int) : BonZustand
 }
 
@@ -68,7 +68,7 @@ class BonViewModel(
                     pruefZustand(ergebnis)
                 }
             } catch (e: Exception) {
-                BonZustand.Fehler(fehlertext(e))
+                BonZustand.Fehler(fehlertext(e), foto)
             }
         }
     }
