@@ -22,6 +22,10 @@ object KiFehler {
         return when {
             kette.any { it is FirebaseNetworkException || it is IOException } || "ServiceConnection" in klassen ->
                 "Keine Verbindung zur KI. Prüf dein Internet und versuch es noch einmal."
+            "App Check" in alles || "AppCheck" in klassen ->
+                "Der Firebase-Schutz „App Check“ blockiert die KI. Stell in der Firebase-Konsole unter App Check → APIs → Firebase AI Logic auf „Nicht erzwingen“.$grund"
+            "no longer available" in alles || "is not found" in alles || "not supported for generateContent" in alles ->
+                "Das KI-Modell gibt es nicht mehr. Die App braucht ein Update mit einem neueren Modell.$grund"
             "ServiceDisabled" in klassen || listOf("has not been used", "is disabled", "SERVICE_DISABLED", "not enabled").any { it in alles } ->
                 "Die KI ist in Firebase noch nicht freigeschaltet. Öffne in der Firebase-Konsole „AI Logic“, wähl „Gemini Developer API“ und aktiviere sie. Danach ein paar Minuten warten.$grund"
             "InvalidAPIKey" in klassen || "API key" in alles || "API_KEY" in alles ->

@@ -6,7 +6,7 @@ App zur Dokumentation des Lebensmitteleinkaufs per Kassenbon-Scan, mit virtuelle
 ## Tech-Stack (bestätigt)
 - Kotlin, Jetpack Compose, Material 3
 - Firebase Auth (E-Mail/Passwort) und Firestore mit Offline-Cache
-- KI (Bon-Scan, später Rezepte): Gemini (gemini-2.5-flash) über Firebase AI Logic mit der Gemini Developer API, kostenloses Kontingent. Kein eigener API-Schlüssel in der App, kein eigener Server. (Entscheidung von Jan, 25.11.2026; vorher war Claude über eine Cloud Function geplant.)
+- KI (Bon-Scan, später Rezepte): Gemini (gemini-3.8-flash; 2.5-flash ist für neue Projekte gesperrt, Stand 30.11.2026) über Firebase AI Logic mit der Gemini Developer API, kostenloses Kontingent. Kein eigener API-Schlüssel in der App, kein eigener Server. (Entscheidung von Jan, 25.11.2026; vorher war Claude über eine Cloud Function geplant.)
 
 ## Regeln
 - Sprache der Oberfläche und der Kommunikation: Deutsch.
