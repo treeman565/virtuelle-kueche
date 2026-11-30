@@ -50,7 +50,10 @@ object BonPrompt {
         - Steht "2 x 0,99", dann ist menge 2 und preis 1.98.
         - Bei Gewichtsware (z. B. "0,512 kg x 3,99 EUR/kg") ist menge 0.512 und einheit KILOGRAMM.
         - Sonst menge = Anzahl der Packungen und einheit = PACKUNG oder STUECK.
-        - Pfand, Pfandrückgabe, Tüten und Zwischensummen weglassen.
+        - Steht hinter dem Namen eine Packungsgröße (z. B. "500 Millilite", "240 Gramm", "1 Liter"), gehört sie in den
+          Namen ("Remoulade 500 ml"). menge bleibt die Anzahl der Packungen, einheit PACKUNG.
+        - Abgekürzte Namen ausschreiben, z. B. "Kühne Röstzw" wird "Kühne Röstzwiebeln".
+        - Pfand, Leergut, Pfandrückgabe, Tüten, Gutscheine und Zwischensummen weglassen.
         - "lebensmittel" ist false für alles, was man nicht isst oder trinkt (z. B. Klopapier, Spülmittel, Batterien).
         - Unlesbare Werte als null angeben, nichts erfinden.
     """.trimIndent()
@@ -77,9 +80,13 @@ object BonParser {
         )
     }
 
+    /** Zeilen, die nie ein Produkt sind, auch wenn das Modell sie doch liefert. */
+    private val keinProdukt = Regex("""^(leergut|pfand|pfandrückgabe|pfandbon|einwegpfand|mehrwegpfand)\b""", RegexOption.IGNORE_CASE)
+
     private fun position(o: JSONObject): BonPosition? {
         val bonText = o.textOderNull("bonText")
         val name = o.textOderNull("name") ?: bonText ?: return null
+        if (keinProdukt.containsMatchIn(name) || bonText?.let(keinProdukt::containsMatchIn) == true) return null
         val einheit = o.textOderNull("einheit")
             ?.let { e -> Einheit.entries.firstOrNull { it.name.equals(e.trim(), ignoreCase = true) } }
             ?: Einheit.STUECK
