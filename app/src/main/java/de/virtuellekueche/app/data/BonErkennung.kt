@@ -42,13 +42,15 @@ class GeminiProduktErkennung : ProduktErkennung {
 }
 
 /**
- * Fragt Gemini mit einem Foto. Ist das Modell gerade überlastet, wird es nach
- * einer kurzen Pause erneut versucht und zuletzt ein leichteres Modell genutzt.
+ * Fragt Gemini mit einem Foto. Das kostenlose Kontingent ist knapp, deshalb
+ * wird sparsam wiederholt: bei Überlastung genau ein zweiter Versuch, danach
+ * (oder sofort, wenn das Kontingent aufgebraucht ist) einmal das leichtere
+ * Modell, das ein eigenes Kontingent hat.
  */
 private object Gemini {
     private const val HAUPTMODELL = "gemini-3.8-flash"
     private const val ERSATZMODELL = "gemini-3.8-flash-lite"
-    private val pausenMs = listOf(2_000L, 5_000L)
+    private const val PAUSE_MS = 3_000L
 
     private val modelle = mutableMapOf<String, GenerativeModel>()
 
@@ -67,23 +69,30 @@ private object Gemini {
             image(foto)
             text(anweisung)
         }
-        var letzterFehler: Exception? = null
-        for (versuch in 0..pausenMs.size) {
+        val ersterFehler = try {
+            return antwort(HAUPTMODELL, anfrage)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            e
+        }
+        val kontingentWeg = KiFehler.istKontingent(ersterFehler)
+        if (!kontingentWeg && !KiFehler.istUeberlastet(ersterFehler)) throw ersterFehler
+
+        if (!kontingentWeg) {
+            delay(PAUSE_MS)
             try {
                 return antwort(HAUPTMODELL, anfrage)
             } catch (e: Exception) {
-                if (e is CancellationException || !KiFehler.istUeberlastet(e)) throw e
-                letzterFehler = e
-                if (versuch < pausenMs.size) delay(pausenMs[versuch])
+                if (e is CancellationException) throw e
+                if (!KiFehler.istUeberlastet(e) && !KiFehler.istKontingent(e)) throw e
             }
         }
-        // Letzter Versuch mit dem leichteren Modell. Klappt auch das nicht,
-        // zeigen wir den ursprünglichen Überlastungsfehler an.
+        // Ersatzmodell. Klappt auch das nicht, zeigen wir den ursprünglichen Fehler.
         return try {
             antwort(ERSATZMODELL, anfrage)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            throw letzterFehler ?: e
+            throw ersterFehler
         }
     }
 

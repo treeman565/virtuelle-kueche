@@ -81,4 +81,18 @@ class KassenbonTest {
         // Von der KI als Nicht-Lebensmittel markiert, auch ohne bekanntes Stichwort.
         assertEquals(LagerortArt.HAUSHALT, LagerortVorschlag.vorschlagen("Grillanzünder", lebensmittel = false))
     }
+
+    /** Echter Famila-Bon von Jan (25.11.2026): Leergut darf nicht als Produkt ankommen. */
+    @Test fun leergutUndPfandFallenWeg() {
+        val e = BonParser.parse("""
+            {"supermarkt": "famila", "datum": "2026-11-25", "summe": 30.60, "positionen": [
+              {"bonText": "Remoulade 500 Millilite", "name": "Remoulade 500 ml", "menge": 1, "einheit": "PACKUNG", "preis": 1.69},
+              {"bonText": "Pfanner Bio 1 Liter", "name": "Pfanner Bio Saft 1 l", "menge": 1, "einheit": "PACKUNG", "preis": 1.19},
+              {"bonText": "Leergut", "name": "Leergut", "menge": 1, "einheit": "STUECK", "preis": 0.25},
+              {"bonText": "PFAND 0,25", "name": "Pfand", "menge": 1, "einheit": "STUECK", "preis": 0.25}
+            ]}
+        """.trimIndent())
+        assertEquals(listOf("Remoulade 500 ml", "Pfanner Bio Saft 1 l"), e.positionen.map { it.name })
+        assertEquals(3060L, e.summeCent)
+    }
 }
