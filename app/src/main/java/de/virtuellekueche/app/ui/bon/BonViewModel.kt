@@ -7,15 +7,18 @@ import de.virtuellekueche.app.data.BonErkennung
 import de.virtuellekueche.app.data.GeminiBonErkennung
 import de.virtuellekueche.app.data.KiFehler
 import de.virtuellekueche.app.data.VorratRepository
+import de.virtuellekueche.app.data.model.BonZuordnung
 import de.virtuellekueche.app.data.model.Kassenbon
 import de.virtuellekueche.app.data.model.KassenbonPosition
 import de.virtuellekueche.app.data.model.Lagerort
 import de.virtuellekueche.app.data.model.Lebensmittel
 import de.virtuellekueche.app.domain.BonErgebnis
+import de.virtuellekueche.app.domain.BonSchluessel
 import de.virtuellekueche.app.domain.Datum
 import de.virtuellekueche.app.domain.Haltbarkeit
 import de.virtuellekueche.app.domain.LagerortArt
 import de.virtuellekueche.app.domain.LagerortVorschlag
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +33,16 @@ data class Entwurf(
     val bonText: String,
     val lebensmittel: Lebensmittel,
     val uebernehmen: Boolean,
-)
+    /** So stand die Zeile vor Korrekturen da. Weicht der Nutzer ab, merkt sich die App das. */
+    val vorschlag: Lebensmittel = lebensmittel,
+    /** true, wenn Name und Lagerort aus einer früheren Korrektur stammen. */
+    val gemerkt: Boolean = false,
+) {
+    val korrigiert: Boolean
+        get() = lebensmittel.name != vorschlag.name ||
+            lebensmittel.lagerortId != vorschlag.lagerortId ||
+            lebensmittel.ean != vorschlag.ean
+}
 
 sealed interface BonZustand {
     data object Start : BonZustand
@@ -60,12 +72,13 @@ class BonViewModel(
     fun fotoErkennen(foto: Bitmap) {
         _zustand.value = BonZustand.Erkennen(foto)
         viewModelScope.launch {
+            val gelernt = async { repo.bonZuordnungenLaden() }
             _zustand.value = try {
                 val ergebnis = erkennung.erkennen(foto)
                 if (ergebnis.positionen.isEmpty()) {
                     BonZustand.Fehler("Auf dem Foto wurden keine Produkte erkannt. Versuch es mit einem schärferen Foto, auf dem der ganze Bon zu sehen ist.")
                 } else {
-                    pruefZustand(ergebnis)
+                    pruefZustand(ergebnis, gelernt.await())
                 }
             } catch (e: Exception) {
                 BonZustand.Fehler(fehlertext(e), foto)
@@ -77,22 +90,27 @@ class BonViewModel(
         _zustand.value = BonZustand.Fehler("Das Foto konnte nicht geladen werden.")
     }
 
-    private fun pruefZustand(ergebnis: BonErgebnis): BonZustand.Pruefen {
+    private fun pruefZustand(ergebnis: BonErgebnis, gelernt: Map<String, BonZuordnung>): BonZustand.Pruefen {
         val datum = ergebnis.datum ?: Datum.heute()
         val orte = lagerorte.value
         val entwuerfe = ergebnis.positionen.map { pos ->
-            val art = LagerortVorschlag.vorschlagen(pos.name, pos.lebensmittel)
-            val ort = orte.firstOrNull { it.art == art } ?: orte.firstOrNull()
+            val bekannt = gelernt[BonSchluessel.von(pos.bonText)]
+            val name = bekannt?.name?.takeIf { it.isNotBlank() } ?: pos.name
+            val art = LagerortVorschlag.vorschlagen(name, pos.lebensmittel)
+            val ort = bekannt?.let { b -> orte.firstOrNull { it.id == b.lagerortId } }
+                ?: orte.firstOrNull { it.art == art } ?: orte.firstOrNull()
             Entwurf(
                 bonText = pos.bonText,
+                gemerkt = bekannt != null,
                 lebensmittel = Lebensmittel(
-                    name = pos.name,
+                    ean = bekannt?.ean,
+                    name = name,
                     menge = pos.menge,
                     einheit = pos.einheit,
                     lagerortId = ort?.id.orEmpty(),
                     kaufdatum = datum,
                     preisCent = pos.preisCent,
-                    verfallsdatum = Haltbarkeit.schaetzeVerfallsdatum(pos.name, ort?.art ?: LagerortArt.SONSTIGE, datum),
+                    verfallsdatum = Haltbarkeit.schaetzeVerfallsdatum(name, ort?.art ?: LagerortArt.SONSTIGE, datum),
                     verfallsdatumGeschaetzt = true,
                 ),
                 uebernehmen = true,
@@ -145,7 +163,11 @@ class BonViewModel(
                 )
             },
         )
-        repo.kassenbonSpeichern(bon, p.entwuerfe.map { if (it.uebernehmen) it.lebensmittel else null })
+        // Korrekturen merken, damit dieselbe Bonzeile beim nächsten Mal gleich stimmt.
+        val merken = p.entwuerfe.filter { it.korrigiert }.map { e ->
+            BonZuordnung(e.bonText, e.lebensmittel.name, e.lebensmittel.lagerortId, e.lebensmittel.ean)
+        }
+        repo.kassenbonSpeichern(bon, p.entwuerfe.map { if (it.uebernehmen) it.lebensmittel else null }, merken)
         _zustand.value = BonZustand.Fertig(p.entwuerfe.count { it.uebernehmen })
     }
 

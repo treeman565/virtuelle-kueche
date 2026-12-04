@@ -54,6 +54,8 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.ai)
     implementation(libs.kotlinx.coroutines.play.services)
+    // Barcode-Scanner von Google, läuft auf dem Gerät und braucht keine Kamera-Berechtigung.
+    implementation(libs.play.services.code.scanner)
 
     testImplementation(libs.junit)
     // Echte org.json-Implementierung für Unit-Tests (Android liefert dort nur Attrappen).

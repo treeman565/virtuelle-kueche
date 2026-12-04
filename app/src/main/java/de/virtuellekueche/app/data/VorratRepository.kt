@@ -2,14 +2,18 @@ package de.virtuellekueche.app.data
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import de.virtuellekueche.app.data.model.BonZuordnung
+import de.virtuellekueche.app.data.model.GemerktesProdukt
 import de.virtuellekueche.app.data.model.Kassenbon
 import de.virtuellekueche.app.data.model.Lagerort
 import de.virtuellekueche.app.data.model.Lebensmittel
 import de.virtuellekueche.app.data.model.LebensmittelStatus
+import de.virtuellekueche.app.domain.BonSchluessel
 import de.virtuellekueche.app.domain.LagerortArt
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
 
 /**
  * Lebensmittel und Lagerorte des angemeldeten Benutzers.
@@ -29,6 +33,8 @@ class VorratRepository(
     private fun lagerorte() = user().collection("lagerorte")
     private fun lebensmittel() = user().collection("lebensmittel")
     private fun kassenbons() = user().collection("kassenbons")
+    private fun produkte() = user().collection("produkte")
+    private fun bonZuordnungen() = user().collection("bonZuordnungen")
 
     fun lagerorteFlow(): Flow<List<Lagerort>> = callbackFlow {
         val reg = lagerorte().orderBy("reihenfolge").addSnapshotListener { snap, err ->
@@ -76,7 +82,20 @@ class VorratRepository(
     fun speichern(lm: Lebensmittel) {
         val ref = if (lm.id.isEmpty()) lebensmittel().document() else lebensmittel().document(lm.id)
         ref.set(lm.copy(id = ref.id))
+        lm.ean?.let { produkte().document(it).set(GemerktesProdukt(it, lm.name, lm.lagerortId)) }
     }
+
+    /** Selbst gescanntes Produkt zu einem Barcode, auch offline aus dem Cache. */
+    suspend fun produktLaden(ean: String): GemerktesProdukt? =
+        runCatching { produkte().document(ean).get().await().toObject(GemerktesProdukt::class.java) }.getOrNull()
+
+    /** Alle gelernten Bonzeilen, Schlüssel ist [BonSchluessel.von]. */
+    suspend fun bonZuordnungenLaden(): Map<String, BonZuordnung> =
+        runCatching {
+            bonZuordnungen().get().await().documents.mapNotNull { d ->
+                d.toObject(BonZuordnung::class.java)?.let { d.id to it }
+            }.toMap()
+        }.getOrDefault(emptyMap())
 
     fun mengeSetzen(id: String, menge: Double) {
         if (menge <= 0.0) {
@@ -100,7 +119,7 @@ class VorratRepository(
      * Speichert einen Kassenbon und legt die übernommenen Lebensmittel in einem
      * Rutsch an. [uebernehmen] enthält pro Bonzeile das Lebensmittel oder null.
      */
-    fun kassenbonSpeichern(bon: Kassenbon, uebernehmen: List<Lebensmittel?>) {
+    fun kassenbonSpeichern(bon: Kassenbon, uebernehmen: List<Lebensmittel?>, merken: List<BonZuordnung> = emptyList()) {
         require(bon.positionen.size == uebernehmen.size)
         val bonRef = kassenbons().document()
         val batch = db.batch()
@@ -111,6 +130,10 @@ class VorratRepository(
             pos.copy(lebensmittelId = ref.id)
         }
         batch.set(bonRef, bon.copy(id = bonRef.id, positionen = positionen, erfasstAm = System.currentTimeMillis()))
+        merken.forEach { z ->
+            batch.set(bonZuordnungen().document(BonSchluessel.von(z.bonText)), z)
+            z.ean?.let { batch.set(produkte().document(it), GemerktesProdukt(it, z.name, z.lagerortId)) }
+        }
         batch.commit()
     }
 

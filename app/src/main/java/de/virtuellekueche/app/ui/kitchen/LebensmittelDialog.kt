@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,6 +58,8 @@ import androidx.compose.ui.platform.LocalContext
 import de.virtuellekueche.app.data.Fotos
 import de.virtuellekueche.app.data.GeminiProduktErkennung
 import de.virtuellekueche.app.data.KiFehler
+import de.virtuellekueche.app.data.ProduktSuche
+import de.virtuellekueche.app.data.ScanErgebnis
 import de.virtuellekueche.app.domain.LagerortVorschlag
 import kotlinx.coroutines.launch
 import de.virtuellekueche.app.data.model.Einheit
@@ -82,6 +85,8 @@ fun LebensmittelDialog(
     onSchliessen: () -> Unit,
     /** Zeigt den Knopf „Per Foto ausfüllen“ (nur beim Hinzufügen in der Küche). */
     fotoAusfuellen: Boolean = false,
+    /** Zeigt den Knopf „Barcode scannen“. */
+    barcodeScannen: Boolean = false,
 ) {
     val neu = ausgangswert.id.isEmpty()
     var name by remember { mutableStateOf(ausgangswert.name) }
@@ -93,6 +98,7 @@ fun LebensmittelDialog(
     var verfallManuell by remember { mutableStateOf(!neu && !ausgangswert.verfallsdatumGeschaetzt) }
     var verfallManuellWert by remember { mutableStateOf(ausgangswert.verfallsdatum) }
     var neuerLagerortDialog by remember { mutableStateOf(false) }
+    var ean by remember { mutableStateOf(ausgangswert.ean) }
 
     // Per Foto ausfüllen
     val context = LocalContext.current
@@ -140,6 +146,38 @@ fun LebensmittelDialog(
         }
     }
 
+    // Barcode scannen
+    val produktSuche = remember { ProduktSuche() }
+    var scanLaeuft by remember { mutableStateOf(false) }
+    var scanHinweis by remember { mutableStateOf<String?>(null) }
+    val barcodeStarten: () -> Unit = {
+        scanLaeuft = true
+        scanHinweis = null
+        scope.launch {
+            try {
+                when (val r = produktSuche.scannen(context)) {
+                    is ScanErgebnis.Gefunden -> {
+                        ean = r.ean
+                        name = r.name
+                        val ort = r.lagerortId?.let { id -> lagerorte.firstOrNull { it.id == id } }
+                            ?: lagerorte.firstOrNull { it.art == LagerortVorschlag.vorschlagen(r.name) }
+                        ort?.let { lagerortId = it.id }
+                        scanHinweis = if (r.ausEigenerListe) "Kenne ich schon von deinem letzten Scan."
+                        else "Gefunden bei Open Food Facts. Bitte kurz prüfen, die App merkt sich das Produkt."
+                    }
+                    is ScanErgebnis.Unbekannt -> {
+                        ean = r.ean
+                        scanHinweis = "Diesen Code kenne ich noch nicht. Trag den Namen ein, dann merkt sich die App das Produkt für den nächsten Scan."
+                    }
+                    is ScanErgebnis.Fehler -> scanHinweis = r.text
+                    ScanErgebnis.Abgebrochen -> Unit
+                }
+            } finally {
+                scanLaeuft = false
+            }
+        }
+    }
+
     val art = lagerorte.firstOrNull { it.id == lagerortId }?.art ?: LagerortArt.SONSTIGE
     // Solange das Datum nicht von Hand gesetzt wurde, folgt die Schätzung Name und Lagerort.
     val verfallsdatum: Long? = if (verfallManuell) verfallManuellWert
@@ -173,6 +211,7 @@ fun LebensmittelDialog(
                                         preisCent = preisWert,
                                         verfallsdatum = verfallsdatum,
                                         verfallsdatumGeschaetzt = !verfallManuell,
+                                        ean = ean,
                                     ),
                                 )
                             },
@@ -211,6 +250,26 @@ fun LebensmittelDialog(
                         }
                     }
                     fotoHinweis?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (barcodeScannen) {
+                    OutlinedButton(
+                        onClick = barcodeStarten,
+                        enabled = !scanLaeuft,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (scanLaeuft) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Wird nachgeschlagen …")
+                        } else {
+                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (ean == null) "Barcode scannen" else "Barcode neu scannen")
+                        }
+                    }
+                    scanHinweis?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

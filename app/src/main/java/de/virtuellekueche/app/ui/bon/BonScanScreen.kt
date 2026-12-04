@@ -180,7 +180,7 @@ private fun PruefAnsicht(z: BonZustand.Pruefen, lagerorte: List<Lagerort>, vm: B
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Bitte prüfen", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Tippe ein Produkt an, um es zu korrigieren. Mit dem Häkchen legst du fest, was in die Küche kommt.",
+                        "Tippe ein Produkt an, um es zu korrigieren. Ist unklar, was gemeint ist, scanne dort den Barcode der Packung. Die App merkt sich das für den nächsten Bon. Mit dem Häkchen legst du fest, was in die Küche kommt.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
@@ -208,7 +208,14 @@ private fun PruefAnsicht(z: BonZustand.Pruefen, lagerorte: List<Lagerort>, vm: B
                         )
                     },
                     supportingContent = {
-                        Text(listOfNotNull("${Menge.format(lm.menge)} ${lm.einheit.kurz}", ort).joinToString(" · "))
+                        Text(
+                            listOfNotNull(
+                                "${Menge.format(lm.menge)} ${lm.einheit.kurz}",
+                                ort,
+                                when { e.korrigiert -> "wird gemerkt"; e.gemerkt -> "gemerkt"; else -> null },
+                                "Bon: ${e.bonText}".takeIf { e.bonText != lm.name },
+                            ).joinToString(" · "),
+                        )
                     },
                     trailingContent = { lm.preisCent?.let { Text(Preis.format(it)) } },
                     modifier = Modifier.clickable { bearbeiten = i },
@@ -237,6 +244,7 @@ private fun PruefAnsicht(z: BonZustand.Pruefen, lagerorte: List<Lagerort>, vm: B
             onLoeschen = {},
             onLagerortAnlegen = vm::lagerortAnlegen,
             onSchliessen = { bearbeiten = null },
+            barcodeScannen = true,
         )
     }
 }

@@ -166,6 +166,7 @@ fun KitchenScreen(vm: KitchenViewModel = viewModel()) {
             onLagerortAnlegen = vm::lagerortAnlegen,
             onSchliessen = { bearbeiten = null },
             fotoAusfuellen = true,
+            barcodeScannen = true,
         )
     }
     if (neuerLagerort) {
