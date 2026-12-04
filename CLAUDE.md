@@ -34,7 +34,7 @@ App zur Dokumentation des Lebensmitteleinkaufs per Kassenbon-Scan, mit virtuelle
 3. Lebensmittel manuell erfassen
 4. Virtuelle Küche als Oberfläche
 5. Kassenbon-Scan (vorgezogen, vor Schritt 4)
-6. Lernende Korrektur
+6. Lernende Korrektur (Bonzeilen und Barcodes werden pro Nutzer in Firestore gemerkt, Produktdaten von Open Food Facts)
 7. Benachrichtigungen vor dem Ablauf
 8. Rezeptvorschläge mit automatischem Verbrauch
 9. Sternebewertung und Favoriten

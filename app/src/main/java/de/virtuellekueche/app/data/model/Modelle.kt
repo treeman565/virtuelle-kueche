@@ -51,6 +51,27 @@ data class Lebensmittel(
     val status: LebensmittelStatus = LebensmittelStatus.VORRAETIG,
     val statusGeaendert: Long? = null,
     val kassenbonId: String? = null,
+    /** Strichcode der Packung, falls gescannt. */
+    val ean: String? = null,
+)
+
+/** Ein per Barcode bekanntes Produkt, gespeichert unter users/{uid}/produkte/{ean}. */
+data class GemerktesProdukt(
+    val ean: String = "",
+    val name: String = "",
+    val lagerortId: String = "",
+)
+
+/**
+ * Was die App aus einer Korrektur am Bon gelernt hat, gespeichert unter
+ * users/{uid}/bonZuordnungen/{BonSchluessel}. Beim nächsten Bon mit derselben
+ * Zeile werden Name, Lagerort und Barcode übernommen.
+ */
+data class BonZuordnung(
+    val bonText: String = "",
+    val name: String = "",
+    val lagerortId: String = "",
+    val ean: String? = null,
 )
 
 data class Gericht(
