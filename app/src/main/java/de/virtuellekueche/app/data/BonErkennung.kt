@@ -44,12 +44,14 @@ class GeminiProduktErkennung : ProduktErkennung {
 /**
  * Fragt Gemini mit einem Foto. Das kostenlose Kontingent ist knapp, deshalb
  * wird sparsam wiederholt: bei Überlastung genau ein zweiter Versuch, danach
- * (oder sofort, wenn das Kontingent aufgebraucht ist) einmal das leichtere
- * Modell, das ein eigenes Kontingent hat.
+ * (oder sofort, wenn das Kontingent aufgebraucht ist) einmal das Ersatzmodell,
+ * das ein eigenes Kontingent hat.
  */
 private object Gemini {
-    private const val HAUPTMODELL = "gemini-3.8-flash"
-    private const val ERSATZMODELL = "gemini-3.8-flash-lite"
+    // Kostenloses Kontingent (Stand 12/2026): 3.5 Flash-Lite 15 pro Minute / 500 pro Tag,
+    // 3.8 Flash nur 5 pro Minute / 20 pro Tag. Deshalb Flash-Lite zuerst.
+    private const val HAUPTMODELL = "gemini-3.5-flash-lite"
+    private const val ERSATZMODELL = "gemini-3.8-flash"
     private const val PAUSE_MS = 3_000L
 
     private val modelle = mutableMapOf<String, GenerativeModel>()
